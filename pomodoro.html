@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pomodoro">
+<title>Pomodoro Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #D85A30; --red-light: #FAECE7; --red-mid: #F0997B; --red-dark: #993C1D;
+    --teal: #1D9E75; --teal-light: #E1F5EE; --teal-mid: #5DCAA5;
+    --bg: #ffffff; --bg2: #f5f4f0; --bg3: #eceae3;
+    --text: #1a1a18; --text2: #6b6a65; --text3: #9e9d98;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --radius: 10px; --radius-lg: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18; --bg2: #242421; --bg3: #2e2e2a;
+      --text: #f0ede6; --text2: #9e9d98; --text3: #6b6a65;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+    }
+  }
+  html, body { min-height: 100vh; background: var(--bg); color: var(--text); }
+  body { font-family: 'DM Mono', monospace; display: flex; align-items: center; justify-content: center; padding: 1.5rem 1rem; }
+  .wrap { width: 100%; max-width: 420px; }
+  h1 { font-family: 'Instrument Serif', serif; font-size: 22px; font-weight: 400; text-align: center; color: var(--text); margin-bottom: 1.75rem; letter-spacing: -.01em; }
+  h1 span { color: var(--red); font-style: italic; }
+
+  .mode-tabs { display: flex; gap: 4px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 4px; margin-bottom: 1.5rem; }
+  .mode-btn { flex: 1; padding: 9px 0; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .04em; border: none; border-radius: var(--radius); cursor: pointer; background: transparent; color: var(--text2); transition: all .2s; }
+  .mode-btn.active { background: var(--bg); color: var(--text); border: 0.5px solid var(--border); font-weight: 500; }
+
+  .settings-row { display: flex; justify-content: center; gap: 1.75rem; margin-bottom: 1.75rem; }
+  .setting { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .setting label { font-size: 10px; letter-spacing: .1em; color: var(--text2); text-transform: uppercase; }
+  .setting-adj { display: flex; align-items: center; gap: 9px; }
+  .adj-btn { width: 26px; height: 26px; border-radius: 50%; border: 0.5px solid var(--border); background: transparent; cursor: pointer; font-size: 15px; color: var(--text2); display: flex; align-items: center; justify-content: center; transition: all .15s; }
+  .adj-btn:hover { border-color: var(--border2); color: var(--text); }
+  .setting-val { font-size: 16px; font-weight: 500; color: var(--text); min-width: 28px; text-align: center; }
+
+  .clock-area { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; margin-bottom: 1.75rem; }
+  .ring-wrap { position: relative; width: 230px; height: 230px; }
+  .ring-wrap svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .bg-ring { fill: none; stroke: var(--border); stroke-width: 6; }
+  .progress-ring { fill: none; stroke: var(--red); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .9s linear, stroke .5s; }
+  .time-display { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .time-num { font-family: 'Instrument Serif', serif; font-size: 56px; font-weight: 400; color: var(--text); line-height: 1; letter-spacing: -.02em; }
+  .time-label { font-size: 10px; letter-spacing: .12em; color: var(--text2); text-transform: uppercase; }
+  .session-dots { display: flex; gap: 7px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bg3); transition: background .3s; }
+  .dot.done { background: var(--red); }
+  .dot.current { background: var(--red-mid); }
+
+  .controls { display: flex; gap: 14px; align-items: center; justify-content: center; margin-bottom: 1.75rem; }
+  .ctrl-btn { width: 50px; height: 50px; border-radius: 50%; border: 0.5px solid var(--border); background: var(--bg); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text2); font-size: 18px; transition: all .15s; }
+  .ctrl-btn:hover { border-color: var(--border2); color: var(--text); background: var(--bg2); }
+  .ctrl-btn.primary { width: 64px; height: 64px; background: var(--red); border-color: var(--red); color: #fff; font-size: 24px; }
+  .ctrl-btn.primary:hover { background: var(--red-dark); border-color: var(--red-dark); }
+  .ctrl-btn:active { transform: scale(.95); }
+
+  /* Notification bell */
+  .notif-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 1.75rem; }
+  .notif-btn { display: flex; align-items: center; gap: 6px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .06em; color: var(--text2); border: 0.5px solid var(--border); background: transparent; border-radius: var(--radius); padding: 6px 12px; cursor: pointer; transition: all .2s; }
+  .notif-btn:hover { border-color: var(--border2); color: var(--text); background: var(--bg2); }
+  .notif-btn.on { border-color: var(--teal-mid); color: var(--teal); background: var(--teal-light); }
+  @media (prefers-color-scheme: dark) { .notif-btn.on { background: rgba(29,158,117,.15); } }
+  .notif-btn i { font-size: 15px; }
+
+  /* Toast alert */
+  .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px); background: var(--text); color: var(--bg); border-radius: var(--radius-lg); padding: 12px 20px; font-size: 13px; letter-spacing: .03em; white-space: nowrap; transition: transform .4s cubic-bezier(.34,1.56,.64,1); z-index: 100; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,.18); }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .log { border-top: 0.5px solid var(--border); padding-top: 1.25rem; }
+  .log-head { font-size: 10px; letter-spacing: .1em; color: var(--text2); text-transform: uppercase; margin-bottom: .75rem; }
+  .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 140px; overflow-y: auto; }
+  .log-item { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 7px 11px; border-radius: var(--radius); background: var(--bg2); }
+  .log-item .li-label { color: var(--text2); }
+  .log-item .li-time { color: var(--text3); }
+  .log-empty { font-size: 12px; color: var(--text3); font-style: italic; padding: 4px 0; }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<div class="wrap">
+  <h1>pomo<span>doro</span></h1>
+
+  <div class="mode-tabs">
+    <button class="mode-btn active" data-mode="work">focus</button>
+    <button class="mode-btn" data-mode="short">short break</button>
+    <button class="mode-btn" data-mode="long">long break</button>
+  </div>
+
+  <div class="settings-row">
+    <div class="setting">
+      <label>focus</label>
+      <div class="setting-adj">
+        <button class="adj-btn" data-target="work" data-dir="-1">−</button>
+        <span class="setting-val" id="val-work">25</span>
+        <button class="adj-btn" data-target="work" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="setting">
+      <label>short break</label>
+      <div class="setting-adj">
+        <button class="adj-btn" data-target="short" data-dir="-1">−</button>
+        <span class="setting-val" id="val-short">5</span>
+        <button class="adj-btn" data-target="short" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="setting">
+      <label>long break</label>
+      <div class="setting-adj">
+        <button class="adj-btn" data-target="long" data-dir="-1">−</button>
+        <span class="setting-val" id="val-long">15</span>
+        <button class="adj-btn" data-target="long" data-dir="1">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="clock-area">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 230 230" xmlns="http://www.w3.org/2000/svg">
+        <circle class="bg-ring" cx="115" cy="115" r="100"/>
+        <circle class="progress-ring" id="prog" cx="115" cy="115" r="100" stroke-dasharray="628.3" stroke-dashoffset="0"/>
+      </svg>
+      <div class="time-display">
+        <span class="time-num" id="timer-display">25:00</span>
+        <span class="time-label" id="mode-label">focus</span>
+      </div>
+    </div>
+    <div class="session-dots" id="dots"></div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="btn-skip" title="Skip"><i class="ti ti-player-skip-forward"></i></button>
+    <button class="ctrl-btn primary" id="btn-play"><i class="ti ti-player-play"></i></button>
+    <button class="ctrl-btn" id="btn-reset" title="Reset"><i class="ti ti-refresh"></i></button>
+  </div>
+
+  <div class="notif-row">
+    <button class="notif-btn" id="notif-btn">
+      <i class="ti ti-bell"></i>
+      <span id="notif-label">enable alerts</span>
+    </button>
+  </div>
+
+  <div class="log">
+    <div class="log-head">completed sessions</div>
+    <div class="log-list" id="log-list"><div class="log-empty">no sessions yet</div></div>
+  </div>
+</div>
+
+<script>
+const CIRC = 2 * Math.PI * 100;
+const cfg = { work: 25, short: 5, long: 15 };
+const modeLabels = { work: 'focus', short: 'short break', long: 'long break' };
+const modeEmoji = { work: '🍅', short: '☕', long: '🌿' };
+let mode = 'work', running = false, interval = null;
+let totalSecs = cfg.work * 60, remaining = totalSecs;
+let sessionCount = 0, completedSessions = [];
+let notifsEnabled = false;
+
+const disp = document.getElementById('timer-display');
+const prog = document.getElementById('prog');
+const modeLabel = document.getElementById('mode-label');
+const btnPlay = document.getElementById('btn-play');
+const logList = document.getElementById('log-list');
+const dots = document.getElementById('dots');
+const notifBtn = document.getElementById('notif-btn');
+const notifLabel = document.getElementById('notif-label');
+const toast = document.getElementById('toast');
+
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+// Audio beep using Web Audio API
+function playBeep(type) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const count = type === 'work' ? 3 : 2;
+    for (let i = 0; i < count; i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = type === 'work' ? 880 : 660;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.35);
+      gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + i * 0.35 + 0.02);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + i * 0.35 + 0.25);
+      osc.start(ctx.currentTime + i * 0.35);
+      osc.stop(ctx.currentTime + i * 0.35 + 0.3);
+    }
+  } catch(e) {}
+}
+
+function sendNotification(title, body) {
+  if (notifsEnabled && Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '', silent: false });
+  }
+}
+
+notifBtn.addEventListener('click', async () => {
+  if (!notifsEnabled) {
+    if ('Notification' in window) {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        notifsEnabled = true;
+        notifBtn.classList.add('on');
+        notifLabel.textContent = 'alerts on';
+        notifBtn.querySelector('i').className = 'ti ti-bell-ringing';
+        showToast('🔔 alerts enabled');
+      } else {
+        showToast('⚠️ permission denied — sound will still play');
+      }
+    } else {
+      showToast('notifications not supported — sound alerts active');
+    }
+  } else {
+    notifsEnabled = false;
+    notifBtn.classList.remove('on');
+    notifLabel.textContent = 'enable alerts';
+    notifBtn.querySelector('i').className = 'ti ti-bell';
+    showToast('🔕 alerts off');
+  }
+});
+
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+function updateRing() {
+  const frac = remaining / totalSecs;
+  prog.style.strokeDashoffset = (1 - frac) * CIRC;
+}
+function render() {
+  disp.textContent = fmt(remaining);
+  updateRing();
+  document.title = `${fmt(remaining)} — ${modeLabels[mode]}`;
+}
+function buildDots() {
+  dots.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < sessionCount ? ' done' : (i === sessionCount && running ? ' current' : ''));
+    dots.appendChild(d);
+  }
+}
+function setMode(m) {
+  mode = m;
+  totalSecs = cfg[m] * 60;
+  remaining = totalSecs;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  modeLabel.textContent = modeLabels[m];
+  prog.style.stroke = m === 'work' ? 'var(--red)' : 'var(--teal)';
+  render();
+}
+function stop() {
+  clearInterval(interval);
+  running = false;
+  btnPlay.innerHTML = '<i class="ti ti-player-play"></i>';
+}
+function tick() {
+  if (remaining <= 0) { stop(); onComplete(); return; }
+  remaining--;
+  render();
+}
+function onComplete() {
+  const completedMode = mode;
+  const now = new Date();
+  const label = modeLabels[completedMode];
+  const t = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  completedSessions.unshift({ label, t });
+  if (completedMode === 'work') { sessionCount = (sessionCount + 1) % 4; }
+  buildDots();
+  updateLog();
+
+  // Alert: sound + toast + notification
+  playBeep(completedMode);
+  const next = completedMode === 'work' ? (sessionCount === 0 ? 'long' : 'short') : 'work';
+  const nextLabel = modeLabels[next];
+  const emoji = modeEmoji[completedMode];
+  showToast(`${emoji} ${label} complete! Starting ${nextLabel}…`);
+  sendNotification(`${emoji} ${label} complete!`, `Time for ${nextLabel}.`);
+
+  setTimeout(() => setMode(next), 800);
+}
+function updateLog() {
+  if (!completedSessions.length) {
+    logList.innerHTML = '<div class="log-empty">no sessions yet</div>';
+    return;
+  }
+  logList.innerHTML = completedSessions.slice(0, 8).map(s =>
+    `<div class="log-item"><span class="li-label">${s.label}</span><span class="li-time">${s.t}</span></div>`
+  ).join('');
+}
+
+btnPlay.addEventListener('click', () => {
+  if (running) {
+    stop();
+  } else {
+    running = true;
+    btnPlay.innerHTML = '<i class="ti ti-player-pause"></i>';
+    interval = setInterval(tick, 1000);
+    buildDots();
+  }
+});
+document.getElementById('btn-reset').addEventListener('click', () => { stop(); remaining = totalSecs; render(); buildDots(); });
+document.getElementById('btn-skip').addEventListener('click', () => { stop(); onComplete(); });
+document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => { stop(); setMode(b.dataset.mode); }));
+document.querySelectorAll('.adj-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const t = btn.dataset.target;
+    const d = parseInt(btn.dataset.dir);
+    cfg[t] = Math.max(1, Math.min(60, cfg[t] + d));
+    document.getElementById('val-' + t).textContent = cfg[t];
+    if (t === mode) { stop(); totalSecs = cfg[t] * 60; remaining = totalSecs; render(); }
+  });
+});
+
+render();
+buildDots();
+</script>
+</body>
+</html>
